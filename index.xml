@@ -69,6 +69,15 @@
         <source file="ms_melody.lua">https://raw.githubusercontent.com/KallumS/Midi-Suggester/d94da020f824976309485355fdd7cb1f47011504/reascripts/ms_melody.lua</source>
         <source file="ms_place.lua">https://raw.githubusercontent.com/KallumS/Midi-Suggester/d94da020f824976309485355fdd7cb1f47011504/reascripts/ms_place.lua</source>
       </version>
+      <version name="1.4" author="kallums" time="2026-12-24T15:00:00Z">
+        <changelog><![CDATA[Finds chords and keys much better, with Kalibre's finder: a tune's passing notes, broken chords and walking basses no longer make chords of their own, and a progression's key is told by its chords as well as its notes. C6 and Amin7 are told apart by the bass.]]></changelog>
+        <source main="main" file="Midi Suggester.lua">https://raw.githubusercontent.com/KallumS/Midi-Suggester/eff34ba3966d8dfe64c12ef7837daeeba6178dc3/reascripts/Midi%20Suggester.lua</source>
+        <source file="ms_theory.lua">https://raw.githubusercontent.com/KallumS/Midi-Suggester/eff34ba3966d8dfe64c12ef7837daeeba6178dc3/reascripts/ms_theory.lua</source>
+        <source file="ms_read.lua">https://raw.githubusercontent.com/KallumS/Midi-Suggester/eff34ba3966d8dfe64c12ef7837daeeba6178dc3/reascripts/ms_read.lua</source>
+        <source file="ms_harmony.lua">https://raw.githubusercontent.com/KallumS/Midi-Suggester/eff34ba3966d8dfe64c12ef7837daeeba6178dc3/reascripts/ms_harmony.lua</source>
+        <source file="ms_melody.lua">https://raw.githubusercontent.com/KallumS/Midi-Suggester/eff34ba3966d8dfe64c12ef7837daeeba6178dc3/reascripts/ms_melody.lua</source>
+        <source file="ms_place.lua">https://raw.githubusercontent.com/KallumS/Midi-Suggester/eff34ba3966d8dfe64c12ef7837daeeba6178dc3/reascripts/ms_place.lua</source>
+      </version>
       <metadata>
         <description><![CDATA[{\pard Midi Suggester\par
 Select a MIDI item - an imported .mid file is one - and run the script. For a melody it suggests chord progressions; for chords it suggests melodies. Audition a suggestion against the original, then insert it on a new track lined up bar for bar.\par
