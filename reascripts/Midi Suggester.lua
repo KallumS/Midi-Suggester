@@ -13,7 +13,7 @@
  *                 Needs ReaImGui, from the ReaTeam Extensions repository.
  * Author:         Kallum Shah
  * Links:          https://github.com/KallumS/Midi-Suggester
- * Version:        1.3
+ * Version:        1.4
  * Provides:
  *   ms_theory.lua
  *   ms_read.lua

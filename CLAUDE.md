@@ -86,17 +86,16 @@ stacking every other scale note, and a pentatonic has no thirds to stack.
 
 ## Finding the key
 
-Krumhansl-Kessler profiles, plus three things a musician would ask
-(`ms_theory.detectKey`): does every note belong to the key, does the tune sit
-on the tonic chord, and does it end (and begin) on the tonic. **Each of those
-weights is load-bearing and a test fails without it** - the table of tunes
-in `test_theory.lua` names which tune needs which. The weights were chosen
-on fifteen of them; two Ode to Joy cases were added after, to pin
-`KEY_OUTSIDE`.
+Kalibre's finder, in Lua (`ms_theory.findChords`, `detectKey`,
+[0010](docs/decisions/0010-chords-and-keys-by-kalibres-finder.md)): the notes
+against Krumhansl-Kessler profiles, time outside the key, and how its chords
+sit in it; a tune with no chords by its home notes and the note it ends on.
+**Do not retune it here**: change it in Kalibre, score it there, then copy it.
+The tunes in `test_theory.lua` hold it to what a musician would say.
 
-**Every setting misses one tune, and this one misses Ode to Joy's first
-phrase** (it ends on D, a half cadence, and reads as D minor). The setting
-that fixes it breaks Happy Birthday, which ends on its tonic - the far
+**It misses Ode to Joy's first
+phrase** (it ends on D, a half cadence, and reads as D minor). A setting
+that fixed it broke Happy Birthday, which ends on its tonic - the far
 commoner case. The miss is pinned in the test so it is seen rather than
 rediscovered. The key is always one click to change in the window.
 
