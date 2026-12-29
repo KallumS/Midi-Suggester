@@ -62,6 +62,11 @@ the dictionary). The six names in `test_theory.lua` that moved with 0011 are bac
 to their earlier values, its Blocks-only cases are gone, and Pro's five new
 pins for the names 0011 got wrong are added.
 
+**29 December 2026: ScaleView Pro's 0015.** A draw nothing else settles goes to
+the first root counting up from the key's own, not from C, so a chord reads the
+same way in every key. Diffed against Pro 1.4.0 over 53,484 voicings in seven
+keys: no differences. No name moves in C major.
+
 **Last re-copied 7 October 2026**, from `e31a6e8` to `f9e2691`, for two changes
 made and measured in Pro: an altered dominant on its own root keeps its
 alterations whatever its fifth (C7#5b9 reads `Caug7b9`, not `A#min9b5/C`), and
