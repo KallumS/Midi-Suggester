@@ -62,6 +62,11 @@ the dictionary). The six names in `test_theory.lua` that moved with 0011 are bac
 to their earlier values, its Blocks-only cases are gone, and Pro's five new
 pins for the names 0011 got wrong are added.
 
+**29 December 2026: ScaleView Pro's 0015.** A draw nothing else settles goes to
+the first root counting up from the key's own, not from C, so a chord reads the
+same way in every key. Diffed against Pro 1.4.0 over 53,484 voicings in seven
+keys: no differences. No name moves in C major.
+
 **Last re-copied 7 October 2026**, from `e31a6e8` to `f9e2691`, for two changes
 made and measured in Pro: an altered dominant on its own root keeps its
 alterations whatever its fifth (C7#5b9 reads `Caug7b9`, not `A#min9b5/C`), and
@@ -86,19 +91,27 @@ stacking every other scale note, and a pentatonic has no thirds to stack.
 
 ## Finding the key
 
-Krumhansl-Kessler profiles, plus three things a musician would ask
-(`ms_theory.detectKey`): does every note belong to the key, does the tune sit
-on the tonic chord, and does it end (and begin) on the tonic. **Each of those
-weights is load-bearing and a test fails without it** - the table of tunes
-in `test_theory.lua` names which tune needs which. The weights were chosen
-on fifteen of them; two Ode to Joy cases were added after, to pin
-`KEY_OUTSIDE`.
+Kalibre's finder, in Lua (`ms_theory.findChords`, `detectKey`,
+[0010](docs/decisions/0010-chords-and-keys-by-kalibres-finder.md)): the notes
+against Krumhansl-Kessler profiles, time outside the key, and how its chords
+sit in it; a tune with no chords by its home notes and the note it ends on.
+**Do not retune it here**: change it in Kalibre, score it there, then copy it.
+The tunes in `test_theory.lua` hold it to what a musician would say.
 
-**Every setting misses one tune, and this one misses Ode to Joy's first
-phrase** (it ends on D, a half cadence, and reads as D minor). The setting
-that fixes it breaks Happy Birthday, which ends on its tonic - the far
+**It misses Ode to Joy's first
+phrase** (it ends on D, a half cadence, and reads as D minor). A setting
+that fixed it broke Happy Birthday, which ends on its tonic - the far
 commoner case. The miss is pinned in the test so it is seen rather than
 rediscovered. The key is always one click to change in the window.
+
+## Melody or chords
+
+`ms_read.classify`: enough events that are chords, or enough notes ringing at
+once. Failing both, `chordBars` looks bar by bar for a part that strikes some
+chords and breaks others: 60% of its bars hold a chord and at least one is
+struck. **At least one struck** matters: bars that only outline a chord can be
+a tune. This is this script's own rule, not part of Kalibre's finder; Kalibre,
+Miderator and Noterator carry copies of `ms_read.lua`.
 
 ## Suggesting chords (`ms_harmony.lua`)
 
@@ -153,8 +166,10 @@ choice of the others keeps its index.
 `H.describe` work on one suggestion. Alternatives are scored the way the
 search scores a chord - fit plus the moves either side - and never include a
 chord that could not stand there. Split halves on the beat nearest the middle
-and fills the second half with the best alternative, which is how a passing
-chord is found (C before F becomes C C7 in Colourful). Remove gives the
+and fills the second half with the best alternative that is not on the next
+chord's root, which is how a passing chord is found (C before F becomes C C7
+in Colourful). A secondary dominant keeps the second half, beside its target,
+and the passing chord goes in front. Remove gives the
 chord's time to the one before and joins identical neighbours. Each
 suggestion carries its `palette`, `key` and `pulse` so it can be edited
 without the options that made it.
@@ -193,8 +208,22 @@ melodies, and the best four that share less than 60% of their notes are kept.
   from the code, and raises on any function it does not have. Add a function
   to it from the docs when the scripts start using one.
 - `MIDI_InsertNote`'s last argument is noSort: true for each, one `MIDI_Sort`.
-- An insert is one undo block, and a refusal closes the block it opened and
-  removes the empty track it made.
+- An insert is one undo block, and **all or nothing**: `build` runs under
+  `pcall`, and a refused note, a refused item or an error takes the new track
+  away, lets the screen go and closes the block. FAILED comes with the reason.
+- **A source belongs to its project.** `read` keeps the project and the
+  track's GUID; `sourceTrack` refuses (`ELSEWHERE`) when another tab is in
+  front or the track is gone. Another project opened in the same tab may be
+  the same pointer, which is why a missing track refuses rather than
+  inserting at the bottom, as it did before 30 December 2026.
+- **An audition names its own project** in every call (`...Ex`, `SetEditCurPos2`)
+  and ends when another comes to the front. `auditionTick` runs in `loop`,
+  not `frame`: a collapsed window never reaches `frame`.
+- **`loop` keeps the window's size** and sets it while collapsed: ReaImGui
+  forgets the height of a collapsed window.
+- **A looped item is read as it plays** (`passes`). `GetMediaSourceLength` is
+  in quarter notes for MIDI, before the play rate; REAPER turns Loop Source
+  on for imported items, so most items are a loop of one pass.
 - A suggestion goes on a **new track under the source, with a copy of the
   source's FX**, so it sounds at once ([0003](docs/decisions/0003-a-new-track-with-the-sources-instrument.md)).
 - **Audition** uses a temporary track and REAPER's own transport, not the
@@ -250,7 +279,8 @@ accent**, so yellow always means "what you would be adding"
 Three numbered steps - **1 Source, 2 Key, 3 Suggestions** - and only step 1
 is drawn until something has been read. **No dead controls**: the chord
 options appear only for a melody, the melody options only for chords; Split
-is not drawn on a chord a beat long, nor Remove on the only chord.
+is not drawn on a chord a beat long or where nothing fits (`canSplit`), nor
+Remove on the only chord.
 
 The chord editor draws the chosen progression as one button per chord, each
 as wide as the chord is long so the row lines up with the roll; the chord
@@ -274,6 +304,7 @@ to prove it.
 | 1.1.1 | The window's words follow Apple's writing guidelines ([0008](docs/decisions/0008-window-text-follows-apples-writing-guidelines.md)): title-style buttons, messages that say what to do, em dashes and curly quotes. On `main`. |
 | 1.2 | The rest of Apple's HIG Foundations ([0009](docs/decisions/0009-apples-hig-foundations.md)): 7:1 text, Text Size up to 200%, 28-point controls, the keyboard alone, the chosen bar, the message at the top. On `main`. **Not yet run in REAPER.** |
 | 1.3 | The final sweep of the Foundations: lighter menus, 3:1 edges, rows that wrap, a minimum size, Esc lets go first, asking before chord edits are thrown away, *Restore the Changes*, bold headings, the item in the title. On `main`, in the index. **Not yet run in REAPER.** |
+| 1.4 | Kalibre's finder (0010), ScaleView Pro's 0015, and the review's fixes: project safety, all-or-nothing inserts, audition ending while collapsed, looped items, mixed struck and broken chords. Run in REAPER 7.86 on 30 December 2026. On `main`, in the index. The 1.4 block in `index.xml` pins `bdc3842`, which has all of it, with the window's height and Split's repeats fixed (those two after that run; the height was checked there, Split only by the tests). |
 
 **Known limits, all deliberate for now:**
 

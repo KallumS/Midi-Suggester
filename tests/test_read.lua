@@ -55,6 +55,52 @@ end
 
 eq((R.classify({})), nil, "nothing is neither")
 
+-- A part that strikes some chords and breaks others is chords; a tune that
+-- only touches on one is not.
+do
+  local function block(out, at, len, ...)
+    for _, p in ipairs({ ... }) do out[#out + 1] = { pitch = p, start = at, len = len, vel = 100 } end
+  end
+  local function run(out, at, step, ...)
+    for i, p in ipairs({ ... }) do out[#out + 1] = { pitch = p, start = at + (i - 1) * step, len = step, vel = 100 } end
+  end
+  local function chordsOf(m)
+    local out = {}
+    for _, s in ipairs(R.analyse(m, 4, T).chords or {}) do out[#out + 1] = s.name .. "@" .. s.start end
+    return out
+  end
+
+  local m = {}
+  block(m, 0, 4, 60, 64, 67)
+  run(m, 4, 0.5, 53, 57, 60, 65, 60, 57, 53, 57)
+  eqList(chordsOf(m), { "C@0", "F@4" }, "a struck chord, then a broken one")
+  run(m, 8, 0.5, 55, 59, 62, 67, 62, 59, 55, 59)
+  block(m, 12, 4, 57, 60, 64)
+  eqList(chordsOf(m), { "C@0", "F@4", "G@8", "Amin@12" }, "struck, broken, broken, struck")
+
+  m = {}
+  block(m, 0.03, 3.9, 60, 64, 67)
+  run(m, 3.97, 0.5, 53, 57, 60, 57, 55, 59, 62, 59)
+  eq((R.classify(m, 4)), "Chords", "by hand, a hair early, changing chord half way through the bar")
+
+  m = {}
+  for i, n in ipairs(F.twinkle) do m[i] = n end
+  block(m, 14, 2, 52, 55)
+  block(m, 16, 4, 60, 64, 67)
+  eq((R.classify(m, 4)), "Melody", "a tune that ends on struck chords is a melody")
+
+  m = {}
+  for bar = 0, 3 do run(m, bar * 4, 0.5, 60, 64, 67, 72, 67, 64, 60, 64) end
+  eq((R.classify(m, 4)), "Melody", "one note at a time with nothing struck could be a tune")
+  block(m, 0, 0.5, 52, 55)
+  eq((R.classify(m, 4)), "Melody", "nor does one short chord under it settle it")
+
+  m = {}
+  block(m, 0, 4, 60, 64, 67)
+  run(m, 4, 0.5, 60, 62, 64, 65, 67, 65, 64, 62, 60, 62, 64, 65, 67, 69, 71, 72)
+  eq((R.classify(m, 4)), "Melody", "a chord, then a tune running up the scale")
+end
+
 ------------------------------------------------------------------------------
 -- The line
 ------------------------------------------------------------------------------
@@ -145,6 +191,39 @@ end
 do
   local r = R.analyse({ { pitch = 60, start = 0, len = 5, vel = 100 } }, 4, T)
   eq(r.beats, 8, "five beats round up to two bars")
+end
+
+-- Kalibre's finder (0010): a tune's passing notes over broken chords and a
+-- walking bass do not make chords of their own.
+do
+  local notes = {}
+  local function put(p, at, len) notes[#notes + 1] = { pitch = p, start = at, len = len, vel = 100 } end
+  local broken = { { 60, 64, 67 }, { 57, 60, 64 }, { 57, 60, 65 }, { 59, 62, 67 } }
+  local bass = { { 36, 38, 40, 43 }, { 45, 47, 48, 45 }, { 41, 43, 45, 41 }, { 43, 45, 47, 43 } }
+  local tune = { { 76, 77, 79, 77, 76, 74, 72, 74 }, { 76, 74, 72, 71, 72, 74, 76, 77 },
+                 { 77, 76, 74, 72, 74, 76, 77, 79 }, { 79, 77, 76, 74, 71, 72, 74, 71 } }
+  for bar = 1, 4 do
+    for i = 0, 7 do
+      put(broken[bar][i % 4 == 3 and 2 or i % 4 + 1], bar * 4 - 4 + i / 2, 0.48)
+      put(tune[bar][i + 1], bar * 4 - 4 + i / 2, 0.45)
+    end
+    for i = 0, 3 do put(bass[bar][i + 1], bar * 4 - 4 + i, 0.9) end
+  end
+  local r = R.analyse(notes, 4, T, "Chords")
+  eqList(names(r.chords), { "C", "Amin", "F", "G" }, "a whole arrangement, a chord a bar")
+  eqList(starts(r.chords), { "0", "4", "8", "12" }, "changing on the bars")
+  eq(keyName(r), "C Major", "and its key")
+end
+
+-- The same four notes are a C6 over C and an A minor seventh over A.
+do
+  local function one(...)
+    local notes = {}
+    for _, p in ipairs({ ... }) do notes[#notes + 1] = { pitch = p, start = 0, len = 4, vel = 100 } end
+    return names(R.analyse(notes, 4, T, "Chords").chords)
+  end
+  eqList(one(48, 64, 67, 69), { "C6" }, "over C")
+  eqList(one(45, 60, 64, 67), { "Amin7" }, "over A")
 end
 
 C.done()
