@@ -166,8 +166,10 @@ choice of the others keeps its index.
 `H.describe` work on one suggestion. Alternatives are scored the way the
 search scores a chord - fit plus the moves either side - and never include a
 chord that could not stand there. Split halves on the beat nearest the middle
-and fills the second half with the best alternative, which is how a passing
-chord is found (C before F becomes C C7 in Colourful). Remove gives the
+and fills the second half with the best alternative that is not on the next
+chord's root, which is how a passing chord is found (C before F becomes C C7
+in Colourful). A secondary dominant keeps the second half, beside its target,
+and the passing chord goes in front. Remove gives the
 chord's time to the one before and joins identical neighbours. Each
 suggestion carries its `palette`, `key` and `pulse` so it can be edited
 without the options that made it.
@@ -217,6 +219,8 @@ melodies, and the best four that share less than 60% of their notes are kept.
 - **An audition names its own project** in every call (`...Ex`, `SetEditCurPos2`)
   and ends when another comes to the front. `auditionTick` runs in `loop`,
   not `frame`: a collapsed window never reaches `frame`.
+- **`loop` keeps the window's size** and sets it while collapsed: ReaImGui
+  forgets the height of a collapsed window.
 - **A looped item is read as it plays** (`passes`). `GetMediaSourceLength` is
   in quarter notes for MIDI, before the play rate; REAPER turns Loop Source
   on for imported items, so most items are a loop of one pass.
@@ -275,7 +279,8 @@ accent**, so yellow always means "what you would be adding"
 Three numbered steps - **1 Source, 2 Key, 3 Suggestions** - and only step 1
 is drawn until something has been read. **No dead controls**: the chord
 options appear only for a melody, the melody options only for chords; Split
-is not drawn on a chord a beat long, nor Remove on the only chord.
+is not drawn on a chord a beat long or where nothing fits (`canSplit`), nor
+Remove on the only chord.
 
 The chord editor draws the chosen progression as one button per chord, each
 as wide as the chord is long so the row lines up with the roll; the chord
@@ -299,7 +304,7 @@ to prove it.
 | 1.1.1 | The window's words follow Apple's writing guidelines ([0008](docs/decisions/0008-window-text-follows-apples-writing-guidelines.md)): title-style buttons, messages that say what to do, em dashes and curly quotes. On `claude/adoring-feynman-bihxp2`. |
 | 1.2 | The rest of Apple's HIG Foundations ([0009](docs/decisions/0009-apples-hig-foundations.md)): 7:1 text, Text Size up to 200%, 28-point controls, the keyboard alone, the chosen bar, the message at the top. On `ccr-f2d9adc9-lanc9o`, built on the 1.1.1 branch. **Not yet run in REAPER.** |
 | 1.3 | The final sweep of the Foundations: lighter menus, 3:1 edges, rows that wrap, a minimum size, Esc lets go first, asking before chord edits are thrown away, *Restore the Changes*, bold headings, the item in the title. On `ccr-f2d9adc9-lanc9o`. **Not yet run in REAPER.** |
-| 1.4 | Kalibre's finder (0010), ScaleView Pro's 0015, and the review's fixes on `claude/review-fixes`: project safety, all-or-nothing inserts, audition ending while collapsed, looped items, mixed struck and broken chords. **Not merged, not yet run in REAPER.** The 1.4 block in `index.xml` pins `a79fddd`, which has all of it. PR #9 on its own still pins `eff34ba`, so merge from the top down: #11 into #10's branch, #10 into #9's, then #9 into `main`. |
+| 1.4 | Kalibre's finder (0010), ScaleView Pro's 0015, and the review's fixes on `claude/review-fixes`: project safety, all-or-nothing inserts, audition ending while collapsed, looped items, mixed struck and broken chords. Run in REAPER 7.86 on 30 December 2026. **Not merged.** The 1.4 block in `index.xml` pins `a79fddd`, which has all of it **but the window keeping its height after a collapse**: pin the commit with that before merging. PR #9 on its own still pins `eff34ba`, so merge from the top down: #11 into #10's branch, #10 into #9's, then #9 into `main`. |
 
 **Known limits, all deliberate for now:**
 

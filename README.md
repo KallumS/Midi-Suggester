@@ -108,12 +108,12 @@ the chord is long, so they line up with the picture underneath. Click a chord
 | | |
 | --- | --- |
 | **Swap it** | Pick from the chords that fit the melody there and flow from the chord before into the chord after, best first. Hover one to see how much of the melody it fits. |
-| **Split** | Cut it in two and put a *passing chord* in the second half, chosen to lead into the next chord - C before F becomes C then C7, for example. |
+| **Split** | Cut it in two and put a *passing chord* in the second half, chosen to lead into the next chord - C before F becomes C then C7, for example. A chord that must go straight to the next one, like that C7, keeps the second half, and the passing chord goes before it. |
 | **Remove** | Take it out; the chord before carries on in its place. |
 | **Put Back as Suggested** | Undo every change you made to this progression. **Restore the Changes** then brings them back, if you change your mind. |
 
-Split is not shown on a chord only a beat long, and Remove is not shown when
-there is only one chord left. Audition and Insert use the progression as you
+Split is not shown on a chord only a beat long, or where no other chord fits
+(the D7 in A7 D7 G7), and Remove is not shown when there is only one chord left. Audition and Insert use the progression as you
 have edited it.
 
 Your changes live only in the window. Anything that makes new suggestions -

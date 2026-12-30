@@ -667,12 +667,12 @@ local function drawChordEditor(s, w)
     end
 
     rowStart()
-    if H.canSplit(s, i) then
+    if H.canSplit(s, i, ui.an.line) then
       if button("Split", false, 70) then
         ui.chord = edit(s, function() return H.split(s, i, ui.an.line) end)
       end
-      tip("Cuts this chord in two and puts a passing chord in the second\n" ..
-          "half, chosen to lead into the chord after it.")
+      tip("Cuts this chord in two and puts a passing chord in one half,\n" ..
+          "chosen to lead into the chord after it.")
     end
     if H.canRemove(s) then
       if button("Remove", false, 80) then
@@ -851,11 +851,17 @@ local function title()
   return TITLE .. (ui.src and (" — " .. ui.src.name) or "") .. "###" .. TITLE
 end
 
+-- The window's size, as it was last drawn.
+local size = { w = 900, h = 720, collapsed = false }
+
 local function loop()
   -- Before Begin, and not in frame(): a collapsed window draws nothing, but
   -- an audition still has to end.
   ui.playhead = Place.auditionTick()
-  ImGui.SetNextWindowSize(ctx, 900, 720, ImGui.Cond_FirstUseEver)
+  ImGui.SetNextWindowSize(ctx, size.w, size.h, ImGui.Cond_FirstUseEver)
+  -- ReaImGui forgets a window's height when it is collapsed, and would open
+  -- it again no taller than its title bar; so it is given back.
+  if size.collapsed then ImGui.SetNextWindowSize(ctx, size.w, size.h) end
   -- Never so small that a button is cut off: as wide as the widest one at
   -- this text size, and tall enough for the message and step 1.
   ImGui.SetNextWindowSizeConstraints(ctx, px(400), px(300), 100000, 100000)
@@ -863,7 +869,9 @@ local function loop()
   pushTheme()
   pushSize()
   local visible, open = ImGui.Begin(ctx, title(), true, ImGui.WindowFlags_MenuBar)
+  size.collapsed = not visible
   if visible then
+    size.w, size.h = ImGui.GetWindowSize(ctx)
     frame()
     ImGui.End(ctx)
   end

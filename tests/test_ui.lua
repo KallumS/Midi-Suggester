@@ -90,7 +90,13 @@ end
 local function styleVar(idx)
   for i = #g.varStack, 1, -1 do if g.varStack[i].idx == idx then return g.varStack[i].a end end
 end
-function ImGui.SetNextWindowSize() end
+-- SetNextWindowSize(ctx, size_w, size_h, optional cond). As ReaImGui does it, a
+-- collapsed window loses its height, and opens at the smallest allowed.
+function ImGui.SetNextWindowSize(_, w, h, cond)
+  if cond ~= ImGui.Cond_FirstUseEver or not g.winW then g.winW, g.winH = w, h end
+end
+-- double w, double h = GetWindowSize(ctx)
+function ImGui.GetWindowSize() return g.winW, g.winH end
 -- SetNextWindowSizeConstraints(ctx, size_min_w, size_min_h, size_max_w, size_max_h, optional custom_callback)
 function ImGui.SetNextWindowSizeConstraints(_, minW, minH, maxW, maxH)
   for _, v in ipairs({ minW, minH, maxW, maxH }) do
@@ -107,6 +113,8 @@ end
 function ImGui.SetNextWindowBgAlpha(_, a) assert(a >= 0 and a <= 1) end
 function ImGui.Begin(_, name, _, flags)
   g.windowFlags, g.title, g.begun = flags, name, true
+  g.winW, g.winH = math.max(g.winW, g.minW), math.max(g.winH, g.minH)
+  if g.collapsed then g.winH = 0 end
   return not g.collapsed, not g.closeClick
 end
 function ImGui.End() end
@@ -946,6 +954,23 @@ do
   g.collapsed = false
   ok(okRun, "a collapsed window still balances its pushes: " .. tostring(err))
   ok(deferred ~= nil, "and keeps running")
+end
+
+-- It opens again as tall as it was, at the size it was last dragged to.
+do
+  project("twinkle")
+  start()
+  g.winW, g.winH = 820, 650
+  frame()
+  g.collapsed = true
+  frame()
+  frame()
+  g.collapsed = false
+  frame()
+  eq(g.winW .. "x" .. g.winH, "820x650", "a collapsed window opens again at its own size")
+  g.winW, g.winH = 700, 500
+  frame()
+  eq(g.winW .. "x" .. g.winH, "700x500", "and can still be resized after")
 end
 
 -- And an audition still ends on time while it is collapsed.
