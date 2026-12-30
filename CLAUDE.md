@@ -104,6 +104,15 @@ that fixed it broke Happy Birthday, which ends on its tonic - the far
 commoner case. The miss is pinned in the test so it is seen rather than
 rediscovered. The key is always one click to change in the window.
 
+## Melody or chords
+
+`ms_read.classify`: enough events that are chords, or enough notes ringing at
+once. Failing both, `chordBars` looks bar by bar for a part that strikes some
+chords and breaks others: 60% of its bars hold a chord and at least one is
+struck. **At least one struck** matters: bars that only outline a chord can be
+a tune. This is this script's own rule, not part of Kalibre's finder; Kalibre,
+Miderator and Noterator carry copies of `ms_read.lua`.
+
 ## Suggesting chords (`ms_harmony.lua`)
 
 The melody is cut into slots (one per chord change). Each chord in the
@@ -197,8 +206,20 @@ melodies, and the best four that share less than 60% of their notes are kept.
   from the code, and raises on any function it does not have. Add a function
   to it from the docs when the scripts start using one.
 - `MIDI_InsertNote`'s last argument is noSort: true for each, one `MIDI_Sort`.
-- An insert is one undo block, and a refusal closes the block it opened and
-  removes the empty track it made.
+- An insert is one undo block, and **all or nothing**: `build` runs under
+  `pcall`, and a refused note, a refused item or an error takes the new track
+  away, lets the screen go and closes the block. FAILED comes with the reason.
+- **A source belongs to its project.** `read` keeps the project and the
+  track's GUID; `sourceTrack` refuses (`ELSEWHERE`) when another tab is in
+  front or the track is gone. Another project opened in the same tab may be
+  the same pointer, which is why a missing track refuses rather than
+  inserting at the bottom, as it did before 30 December 2026.
+- **An audition names its own project** in every call (`...Ex`, `SetEditCurPos2`)
+  and ends when another comes to the front. `auditionTick` runs in `loop`,
+  not `frame`: a collapsed window never reaches `frame`.
+- **A looped item is read as it plays** (`passes`). `GetMediaSourceLength` is
+  in quarter notes for MIDI, before the play rate; REAPER turns Loop Source
+  on for imported items, so most items are a loop of one pass.
 - A suggestion goes on a **new track under the source, with a copy of the
   source's FX**, so it sounds at once ([0003](docs/decisions/0003-a-new-track-with-the-sources-instrument.md)).
 - **Audition** uses a temporary track and REAPER's own transport, not the
@@ -278,6 +299,7 @@ to prove it.
 | 1.1.1 | The window's words follow Apple's writing guidelines ([0008](docs/decisions/0008-window-text-follows-apples-writing-guidelines.md)): title-style buttons, messages that say what to do, em dashes and curly quotes. On `claude/adoring-feynman-bihxp2`. |
 | 1.2 | The rest of Apple's HIG Foundations ([0009](docs/decisions/0009-apples-hig-foundations.md)): 7:1 text, Text Size up to 200%, 28-point controls, the keyboard alone, the chosen bar, the message at the top. On `ccr-f2d9adc9-lanc9o`, built on the 1.1.1 branch. **Not yet run in REAPER.** |
 | 1.3 | The final sweep of the Foundations: lighter menus, 3:1 edges, rows that wrap, a minimum size, Esc lets go first, asking before chord edits are thrown away, *Restore the Changes*, bold headings, the item in the title. On `ccr-f2d9adc9-lanc9o`. **Not yet run in REAPER.** |
+| 1.4 | Kalibre's finder (0010), ScaleView Pro's 0015, and the review's fixes on `claude/review-fixes`: project safety, all-or-nothing inserts, audition ending while collapsed, looped items, mixed struck and broken chords. **Not merged, not yet run in REAPER.** The 1.4 block in `index.xml` pins `eff34ba`, which has only the finder: re-pin it before it is merged. |
 
 **Known limits, all deliberate for now:**
 

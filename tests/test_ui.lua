@@ -948,6 +948,40 @@ do
   ok(deferred ~= nil, "and keeps running")
 end
 
+-- And an audition still ends on time while it is collapsed.
+do
+  project("twinkle")
+  start()
+  click("Use Selected Items")
+  click("Audition")
+  g.collapsed = true
+  frame()
+  eq(#P.tracks, 2, "collapsing does not cut an audition short")
+  P.playPos = 1000
+  frame()
+  g.collapsed = false
+  eq(#P.tracks, 1, "the end is noticed with the window collapsed")
+  ok(not P.playing, "and stops the transport")
+end
+
+-- With another project in front, Insert and Audition say why they did nothing.
+do
+  project("twinkle", "Twinkle")
+  start()
+  click("Use Selected Items")
+  local home = P.front
+  P.openProject()
+  for _, label in ipairs({ "Insert on New Track", "Audition" }) do
+    click(label)
+    ok(has(g.texts, "“Twinkle” isn’t in the project that’s open"), label .. " says the source is elsewhere")
+    eq(#P.tracks, 0, label .. " leaves the other project alone")
+    click("Dismiss")
+  end
+  P.showProject(home)
+  click("Insert on New Track")
+  eq(#P.tracks, 2, "and inserts once back")
+end
+
 -- Quitting mid-audition leaves nothing behind.
 project("twinkle")
 start()
