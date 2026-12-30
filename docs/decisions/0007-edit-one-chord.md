@@ -22,6 +22,12 @@ and **Put back as suggested** restores it.
 - **Split** halves on the beat nearest the middle and fills the second half
   with the best alternative. No separate "passing chord" rule was needed: the
   best chord to put between C and F, scored this way, is C7.
+  **Changed 30 December 2026:** one rule was needed. The best alternative was
+  often the next chord come early - one split in seven, across all keys with
+  one tune - so a chord on the next chord's root, or the same as the one
+  before, is passed over. A secondary dominant keeps the half beside its
+  target, and the passing chord goes in front of it. Where neither half can
+  change (the D7 of A7 D7 G7) Split is not offered.
 - **Remove** gives the time to the chord before (or, for the first chord, to
   the one after) and joins the same chord twice in a row into one.
 

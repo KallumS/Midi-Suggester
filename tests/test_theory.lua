@@ -171,6 +171,10 @@ expect({C4, C4 + 2, C4 + 4, C4 + 8, C4 + 9}, "C6/9#5")
 expect({C4, C4 + 4, C4 + 10}, "C7")
 expect({C4, C4 + 2, C4 + 7, C4 + 11}, "Cmaj7sus2")
 expect({54, 58, 61}, "F#", key("C", "Major"))
+-- ScaleView Pro's 0015, December 2026: a draw nothing else settles goes up from
+-- the key's root, so a chord and its key moved together keep the same reading.
+expect({51, 53, 57, 59}, "F7b5/D#", key("C", "Major"))
+expect({52, 54, 58, 60}, "Gb7b5/E", key("Db", "Major"))     -- was C7b5/E
 
 -- The root and bass come back as pitch classes, for the reader to use.
 do

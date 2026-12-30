@@ -20,3 +20,4 @@ the standing rules; this holds the decisions behind them.
 | [0007](0007-edit-one-chord.md) | A chosen progression is edited chord by chord, in place |
 | [0008](0008-window-text-follows-apples-writing-guidelines.md) | The window's text follows Apple's writing guidelines |
 | [0009](0009-apples-hig-foundations.md) | Apple's HIG Foundations are the standard for the window |
+| [0010](0010-chords-and-keys-by-kalibres-finder.md) | Chords and keys are found by Kalibre's finder |
