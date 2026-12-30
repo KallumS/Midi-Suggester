@@ -289,6 +289,75 @@ do
     eq(cs.chords[k].chord.symbol, "C7", "spelled C7")
   end
 
+  -- The passing chord is never the next chord come early: G7 before C, under
+  -- F F E E, was split into G7 C | C.
+  do
+    local gs = H.copy(sg)
+    for _, ch in ipairs(gs.palette) do if ch.symbol == "G7" then H.replace(gs, 3, ch, F.twinkle) end end
+    eq(gs.symbols[3] .. " " .. gs.symbols[4], "G7 C", "set up G7 then C")
+    eq(H.split(gs, 3, F.twinkle), 4, "the passing chord is the second half")
+    ok(gs.chords[4].chord.root ~= gs.chords[5].chord.root,
+       "and not on the next chord's root: " .. table.concat(gs.symbols, " "))
+  end
+
+  -- C7 can only go to F, so it keeps the half beside F and the passing chord
+  -- goes in front of it.
+  do
+    local cs = H.copy(fresh(3))
+    for _, ch in ipairs(cs.palette) do
+      if ch.symbol == "F" then H.replace(cs, 3, ch, F.twinkle) end
+      if ch.numeral == "V7/IV" then H.replace(cs, 2, ch, F.twinkle) end
+    end
+    eq(cs.symbols[2] .. " " .. cs.symbols[3], "C7 F", "set up C7 then F")
+    eq(H.split(cs, 2, F.twinkle), 2, "the passing chord is the first half")
+    eq(cs.symbols[3] .. " " .. cs.symbols[4], "C7 F", "C7 still goes straight to F")
+    ok(cs.symbols[2] ~= "C7", "with a different chord before it: " .. cs.symbols[2])
+    tiles(cs, 16, "after splitting a secondary dominant")
+  end
+
+  -- A7 can only go to D7 and D7 only to G7, so the D7 cannot be split.
+  do
+    local cs = H.copy(fresh(3))
+    for _, ch in ipairs(cs.palette) do
+      if ch.symbol == "A7" then H.replace(cs, 1, ch, F.twinkle) end
+      if ch.symbol == "D7" then H.replace(cs, 2, ch, F.twinkle) end
+      if ch.symbol == "G7" then H.replace(cs, 3, ch, F.twinkle) end
+    end
+    local was = timing(cs)
+    eq(was, "A7@0 D7@4 G7@8 C@12", "set up A7 D7 G7")
+    ok(not H.canSplit(cs, 2, F.twinkle), "nothing fits between them")
+    eq(H.split(cs, 2, F.twinkle), nil, "so a split asked for anyway does nothing")
+    eq(timing(cs), was, "and leaves the chords alone")
+    ok(H.canSplit(cs, 1, F.twinkle), "the A7 can still have a chord before it")
+  end
+
+  -- And in any key, colour and rhythm, no split repeats a neighbour.
+  do
+    local bad
+    for _, key in ipairs({ CM, AM, T.key(T.rootIndex("Eb"), T.MAJOR) }) do
+      for colour = 1, 3 do for rhythm = 1, 4 do
+        for _, s in ipairs(suggest(F.twinkle, key, rhythm, colour)) do
+          for i = 1, #s.chords do
+            local c = H.copy(s)
+            local can = H.canSplit(c, i, F.twinkle)
+            local at = H.split(c, i, F.twinkle)
+            if can ~= (at ~= nil) then bad = bad or "canSplit and split disagree" end
+            if not at and nums(c) ~= nums(s) then bad = bad or "a refused split changed something" end
+            if at then
+              local a, b = c.chords[i].chord, c.chords[i + 1].chord
+              local before, after = c.chords[i - 1], c.chords[i + 2]
+              if a.id == b.id or (before and before.chord.id == a.id)
+                 or (after and after.chord.root == b.root) then
+                bad = bad or (nums(s) .. " at " .. i .. " -> " .. nums(c))
+              end
+            end
+          end
+        end
+      end end
+    end
+    eq(bad, nil, "no split repeats a chord")
+  end
+
   -- A split lands on a beat, even when the middle of the chord does not:
   -- a chord three beats long splits after one beat or two, never at 1.5.
   do
@@ -303,9 +372,9 @@ do
 
   -- Splitting stops at a beat.
   local one = H.copy(sg)
-  for _ = 1, 3 do if H.canSplit(one, 1) then H.split(one, 1, F.twinkle) end end
+  for _ = 1, 3 do if H.canSplit(one, 1, F.twinkle) then H.split(one, 1, F.twinkle) end end
   eq(one.chords[1].len, 1, "split down to a beat")
-  ok(not H.canSplit(one, 1), "and no further")
+  ok(not H.canSplit(one, 1, F.twinkle), "and no further")
   eq(H.split(one, 1, F.twinkle), nil, "a split asked for anyway does nothing")
   tiles(one, 16, "after splitting down to a beat")
 

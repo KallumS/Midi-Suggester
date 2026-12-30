@@ -59,7 +59,8 @@ button lights up while the window is open.
 ## Using it
 
 1. **Get your MIDI in.** Drag a `.mid` file onto a track (or record
-   something). REAPER turns it into a MIDI item.
+   something). REAPER turns it into a MIDI item. A looped item is read as it
+   plays, every time round.
 2. **Select that item** and run Midi Suggester. If the window is already
    open, click **Use Selected Items**.
 3. **Check the two guesses** at the top: is it a *Melody* or *Chords*, and is
@@ -107,12 +108,12 @@ the chord is long, so they line up with the picture underneath. Click a chord
 | | |
 | --- | --- |
 | **Swap it** | Pick from the chords that fit the melody there and flow from the chord before into the chord after, best first. Hover one to see how much of the melody it fits. |
-| **Split** | Cut it in two and put a *passing chord* in the second half, chosen to lead into the next chord - C before F becomes C then C7, for example. |
+| **Split** | Cut it in two and put a *passing chord* in the second half, chosen to lead into the next chord - C before F becomes C then C7, for example. A chord that must go straight to the next one, like that C7, keeps the second half, and the passing chord goes before it. |
 | **Remove** | Take it out; the chord before carries on in its place. |
 | **Put Back as Suggested** | Undo every change you made to this progression. **Restore the Changes** then brings them back, if you change your mind. |
 
-Split is not shown on a chord only a beat long, and Remove is not shown when
-there is only one chord left. Audition and Insert use the progression as you
+Split is not shown on a chord only a beat long, or where no other chord fits
+(the D7 in A7 D7 G7), and Remove is not shown when there is only one chord left. Audition and Insert use the progression as you
 have edited it.
 
 Your changes live only in the window. Anything that makes new suggestions -
@@ -182,7 +183,13 @@ not all in the same folder.
 
 **It guessed melody when it is chords (or the other way round).** Click the
 right one next to *It is*. Chords played one note at a time (arpeggios) can
-look like a melody.
+look like a melody if none of them is ever struck together or left ringing. A
+part that strikes some chords and breaks others is read as chords.
+
+**It says the item "isn't in the project that's open".** You have gone to
+another project, or deleted the original track. Go back to the item's
+project, or select an item in this one and click **Use Selected Items**.
+Going to another project also stops an audition.
 
 **It guessed the wrong key.** Click the right one. Short melodies are the
 hardest: the first phrase of *Ode to Joy* ends on D and genuinely sounds as

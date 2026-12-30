@@ -55,6 +55,52 @@ end
 
 eq((R.classify({})), nil, "nothing is neither")
 
+-- A part that strikes some chords and breaks others is chords; a tune that
+-- only touches on one is not.
+do
+  local function block(out, at, len, ...)
+    for _, p in ipairs({ ... }) do out[#out + 1] = { pitch = p, start = at, len = len, vel = 100 } end
+  end
+  local function run(out, at, step, ...)
+    for i, p in ipairs({ ... }) do out[#out + 1] = { pitch = p, start = at + (i - 1) * step, len = step, vel = 100 } end
+  end
+  local function chordsOf(m)
+    local out = {}
+    for _, s in ipairs(R.analyse(m, 4, T).chords or {}) do out[#out + 1] = s.name .. "@" .. s.start end
+    return out
+  end
+
+  local m = {}
+  block(m, 0, 4, 60, 64, 67)
+  run(m, 4, 0.5, 53, 57, 60, 65, 60, 57, 53, 57)
+  eqList(chordsOf(m), { "C@0", "F@4" }, "a struck chord, then a broken one")
+  run(m, 8, 0.5, 55, 59, 62, 67, 62, 59, 55, 59)
+  block(m, 12, 4, 57, 60, 64)
+  eqList(chordsOf(m), { "C@0", "F@4", "G@8", "Amin@12" }, "struck, broken, broken, struck")
+
+  m = {}
+  block(m, 0.03, 3.9, 60, 64, 67)
+  run(m, 3.97, 0.5, 53, 57, 60, 57, 55, 59, 62, 59)
+  eq((R.classify(m, 4)), "Chords", "by hand, a hair early, changing chord half way through the bar")
+
+  m = {}
+  for i, n in ipairs(F.twinkle) do m[i] = n end
+  block(m, 14, 2, 52, 55)
+  block(m, 16, 4, 60, 64, 67)
+  eq((R.classify(m, 4)), "Melody", "a tune that ends on struck chords is a melody")
+
+  m = {}
+  for bar = 0, 3 do run(m, bar * 4, 0.5, 60, 64, 67, 72, 67, 64, 60, 64) end
+  eq((R.classify(m, 4)), "Melody", "one note at a time with nothing struck could be a tune")
+  block(m, 0, 0.5, 52, 55)
+  eq((R.classify(m, 4)), "Melody", "nor does one short chord under it settle it")
+
+  m = {}
+  block(m, 0, 4, 60, 64, 67)
+  run(m, 4, 0.5, 60, 62, 64, 65, 67, 65, 64, 62, 60, 62, 64, 65, 67, 69, 71, 72)
+  eq((R.classify(m, 4)), "Melody", "a chord, then a tune running up the scale")
+end
+
 ------------------------------------------------------------------------------
 -- The line
 ------------------------------------------------------------------------------

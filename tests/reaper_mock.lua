@@ -10,6 +10,11 @@
 
      The project: tracks in a list, items on tracks, notes in takes in PPQ at
      960 a quarter, one tempo (120 unless set) and one time signature.
+
+     Several projects can be open: P.openProject() adds a tab and brings it to
+     the front, P.showProject(p) goes back to one, P.closeProject(p) closes
+     one. P.tracks, P.cursor, P.playing and P.playPos are the front one's.
+     The project of 0 means the front one, as in REAPER.
 ]]
 
 local P = {
@@ -24,18 +29,30 @@ local PPQ = 960
 local function qnPerSec() return P.tempo / 60 end
 local function barQN() return P.num * 4 / P.den end
 
+local guids = 0
+local function guid()
+  guids = guids + 1
+  return ("{GUID-%d}"):format(guids)
+end
+
 function P.track(name, fxCount)
-  local t = { kind = "track", name = name or "", items = {}, fx = fxCount or 0, ext = {}, alive = true }
+  local t = { kind = "track", name = name or "", items = {}, fx = fxCount or 0, ext = {}, alive = true, guid = guid() }
   P.tracks[#P.tracks + 1] = t
   return t
 end
 
--- An item of notes given in quarter notes from its own start.
-function P.item(track, posQN, lenQN, notes, name)
+-- An item of notes given in quarter notes from its source's start. `source`
+-- is what differs from an item just as imported: its length in quarter notes
+-- (len), how far in the item starts (offset), its play rate, and loop = false.
+function P.item(track, posQN, lenQN, notes, name, source)
   local take = { kind = "take", midi = true, notes = {}, name = name or "", sorted = true }
   local item = { kind = "item", track = track, pos = posQN / qnPerSec(), len = lenQN / qnPerSec(), take = take }
   take.item = item
+  source = source or {}
+  take.offset, take.rate, item.loop = source.offset or 0, source.rate or 1, source.loop ~= false
+  take.length = source.len or lenQN
   for _, n in ipairs(notes or {}) do
+    if not source.len then take.length = math.max(take.length, n.start + n.len) end
     take.notes[#take.notes + 1] = {
       sp = (n.start) * PPQ, ep = (n.start + n.len) * PPQ, pitch = n.pitch,
       vel = n.vel or 100, muted = n.muted or false, chan = 0,
@@ -45,11 +62,51 @@ function P.item(track, posQN, lenQN, notes, name)
   return item
 end
 
-local function indexOf(track)
-  for i, t in ipairs(P.tracks) do if t == track then return i end end
+-- What belongs to one project, kept in P while it is in front and put away
+-- in its own table while it is not.
+local OWN = { "tracks", "selected", "editorTake", "cursor", "playing", "playPos" }
+local function blank() return { kind = "project", tracks = {}, selected = {}, cursor = 0, playing = false, playPos = 0 } end
+P.projects = { blank() }
+P.front = P.projects[1]
+function P.showProject(p)
+  for _, k in ipairs(OWN) do P.front[k] = P[k] end
+  P.front = p
+  for _, k in ipairs(OWN) do P[k] = p[k] end
+end
+function P.openProject()
+  local p = blank()
+  P.projects[#P.projects + 1] = p
+  P.showProject(p)
+  return p
+end
+function P.closeProject(p)
+  for i, q in ipairs(P.projects) do if q == p then table.remove(P.projects, i) end end
+  if P.front == p then P.showProject(P.projects[1]) end
+end
+local function isOpen(p)
+  for _, q in ipairs(P.projects) do if q == p then return true end end
+  return false
+end
+-- Where a project's own things are now: P for the front one.
+local function own(p)
+  if p == 0 or p == nil or p == P.front then return P end
+  if not isOpen(p) then error("a project that is not open") end
+  return p
 end
 
-local function takeStartQN(take) return take.item.pos * qnPerSec() end
+-- A track's place, and the list it is in, whichever project that is.
+local function indexOf(track)
+  for _, p in ipairs(P.projects) do
+    for i, t in ipairs(own(p).tracks) do if t == track then return i, own(p).tracks end end
+  end
+end
+
+-- Where the take's source starts: the item's start, less the offset into it.
+local function takeStartQN(take)
+  return take.item.pos * qnPerSec() - (take.offset or 0) / (take.rate or 1)
+end
+local function takePPQ(take) return PPQ * (take.rate or 1) end
+
 
 local api = {
   -- Selection and takes
@@ -65,7 +122,23 @@ local api = {
   GetMediaItemInfo_Value = function(item, parm)
     if parm == "D_POSITION" then return item.pos end
     if parm == "D_LENGTH" then return item.len end
+    if parm == "B_LOOPSRC" then return item.loop and 1 or 0 end
     error("mock has no item parm " .. parm)
+  end,
+
+  GetMediaItemTake_Source = function(take) return { kind = "source", take = take } end,
+  -- number retval, boolean lengthIsQN = GetMediaSourceLength(PCM_source source)
+  GetMediaSourceLength = function(source) return source.take.length, true end,
+  GetMediaItemTakeInfo_Value = function(take, parm)
+    if parm == "D_PLAYRATE" then return take.rate or 1 end
+    error("mock has no take parm " .. parm)
+  end,
+
+  -- Projects
+  -- ReaProject retval, optional string projfn = EnumProjects(integer idx); -1 is the front one
+  EnumProjects = function(idx)
+    local p = idx == -1 and P.front or P.projects[idx + 1]
+    if p then return p, "" end
   end,
 
   -- Time
@@ -90,8 +163,8 @@ local api = {
     if not n then return false end
     return true, false, n.muted, n.sp, n.ep, n.chan, n.pitch, n.vel
   end,
-  MIDI_GetProjQNFromPPQPos = function(take, ppq) return takeStartQN(take) + ppq / PPQ end,
-  MIDI_GetPPQPosFromProjQN = function(take, qn) return (qn - takeStartQN(take)) * PPQ end,
+  MIDI_GetProjQNFromPPQPos = function(take, ppq) return takeStartQN(take) + ppq / takePPQ(take) end,
+  MIDI_GetPPQPosFromProjQN = function(take, qn) return (qn - takeStartQN(take)) * takePPQ(take) end,
   MIDI_InsertNote = function(take, sel, muted, sp, ep, chan, pitch, vel, noSort)
     take.notes[#take.notes + 1] = { sp = sp, ep = ep, pitch = pitch, vel = vel, chan = chan,
                                     muted = muted, noSort = noSort }
@@ -115,21 +188,26 @@ local api = {
   end,
 
   -- Tracks
-  CountTracks = function(_) return #P.tracks end,
-  GetTrack = function(_, i) return P.tracks[i + 1] end,
+  CountTracks = function(p) return #own(p).tracks end,
+  GetTrack = function(p, i) return own(p).tracks[i + 1] end,
+  GetTrackGUID = function(track) return track.guid end,
   InsertTrackAtIndex = function(idx, defaults)
-    local t = { kind = "track", name = "", items = {}, fx = 0, ext = {}, alive = true }
+    local t = { kind = "track", name = "", items = {}, fx = 0, ext = {}, alive = true, guid = guid() }
     table.insert(P.tracks, idx + 1, t)
   end,
   DeleteTrack = function(track)
-    local i = indexOf(track)
-    if not i then error("deleting a track that is not in the project") end
-    table.remove(P.tracks, i)
+    local i, list = indexOf(track)
+    if not i then error("deleting a track that is not in any open project") end
+    table.remove(list, i)
     track.alive = false
   end,
-  ValidatePtr2 = function(_, ptr, kind)
-    if kind ~= "MediaTrack*" then error("mock validates tracks only") end
-    return ptr ~= nil and ptr.alive == true and indexOf(ptr) ~= nil
+  -- The project is ignored when the pointer is itself a project.
+  ValidatePtr2 = function(p, ptr, kind)
+    if kind == "ReaProject*" then return isOpen(ptr) end
+    if kind ~= "MediaTrack*" then error("mock validates tracks and projects only") end
+    if not ptr or not ptr.alive then return false end
+    for _, t in ipairs(own(p).tracks) do if t == ptr then return true end end
+    return false
   end,
   GetMediaTrackInfo_Value = function(track, parm)
     if parm == "IP_TRACKNUMBER" then return indexOf(track) or 0 end
@@ -156,12 +234,14 @@ local api = {
   end,
 
   -- Transport
-  GetCursorPosition = function() return P.cursor end,
-  SetEditCurPos = function(t, moveview, seekplay) P.cursor = t end,
-  OnPlayButton = function() P.playing = true; P.playPos = P.cursor; P.calls.play = (P.calls.play or 0) + 1 end,
-  OnStopButton = function() P.playing = false; P.calls.stop = (P.calls.stop or 0) + 1 end,
-  GetPlayState = function() return P.playing and 1 or 0 end,
-  GetPlayPosition = function() return P.playPos end,
+  GetCursorPositionEx = function(p) return own(p).cursor end,
+  SetEditCurPos2 = function(p, t, moveview, seekplay) own(p).cursor = t end,
+  OnPlayButtonEx = function(p)
+    own(p).playing = true; own(p).playPos = own(p).cursor; P.calls.play = (P.calls.play or 0) + 1
+  end,
+  OnStopButtonEx = function(p) own(p).playing = false; P.calls.stop = (P.calls.stop or 0) + 1 end,
+  GetPlayStateEx = function(p) return own(p).playing and 1 or 0 end,
+  GetPlayPositionEx = function(p) return own(p).playPos end,
 
   -- Housekeeping
   Undo_BeginBlock = function() P.undoDepth = P.undoDepth + 1 end,
@@ -212,6 +292,8 @@ function P.install()
 end
 
 function P.reset()
+  P.projects = { blank() }
+  P.front = P.projects[1]
   P.tracks, P.selected, P.editorTake = {}, {}, nil
   P.tempo, P.num, P.den = 120, 4, 4
   P.cursor, P.playing, P.playPos = 0, false, 0

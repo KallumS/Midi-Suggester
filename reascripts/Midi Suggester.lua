@@ -185,6 +185,16 @@ local LIMITS = { rhythm = #H.RHYTHMS, colour = #H.COLOURS, bass = 1,
 
 local function say(text, warn) ui.status, ui.warn = text, warn or false end
 
+-- Why Insert or Audition did nothing, and what to do about it.
+local function refused(why, failed, err)
+  if why == Place.ELSEWHERE then
+    say("“" .. ui.src.name .. "” isn’t in the project that’s open. Go back to its project, " ..
+        "or select a MIDI item here and click Use Selected Items.", true)
+  else
+    say(failed .. (err and " (" .. err .. ")" or ""), true)
+  end
+end
+
 local function saveState()
   local out = {}
   for _, k in ipairs(SAVED) do out[#out + 1] = k .. "=" .. tostring(st[k]) end
@@ -657,12 +667,12 @@ local function drawChordEditor(s, w)
     end
 
     rowStart()
-    if H.canSplit(s, i) then
+    if H.canSplit(s, i, ui.an.line) then
       if button("Split", false, 70) then
         ui.chord = edit(s, function() return H.split(s, i, ui.an.line) end)
       end
-      tip("Cuts this chord in two and puts a passing chord in the second\n" ..
-          "half, chosen to lead into the chord after it.")
+      tip("Cuts this chord in two and puts a passing chord in one half,\n" ..
+          "chosen to lead into the chord after it.")
     end
     if H.canRemove(s) then
       if button("Remove", false, 80) then
@@ -736,9 +746,9 @@ local function drawSuggestions()
   rowStart()
   if button("Insert on New Track", false, 170) then
     Place.auditionStop()
-    local r = Place.insert(chosen.notes, ui.an.beats, ui.src, chosen.trackName)
+    local r, err = Place.insert(chosen.notes, ui.an.beats, ui.src, chosen.trackName)
     if r == Place.OK then say("Inserted on a new track under “" .. ui.src.name .. "”.")
-    else say("REAPER couldn’t make the item. Try again.", true) end
+    else refused(r, "REAPER couldn’t make the item, so nothing was added. Try again.", err) end
   end
   tip("Puts it on a new track under the source, lined up bar for bar, with a copy\n" ..
       "of the source track’s instrument so it plays straight away. It’s one undo step.")
@@ -747,8 +757,8 @@ local function drawSuggestions()
   if button(playing and "Stop" or "Audition", playing, 96) then
     if playing then Place.auditionStop()
     else
-      local r = Place.auditionStart(chosen.notes, ui.an.beats, ui.src)
-      if r ~= Place.OK then say("REAPER couldn’t start the audition. Try again.", true) end
+      local r, err = Place.auditionStart(chosen.notes, ui.an.beats, ui.src)
+      if r ~= Place.OK then refused(r, "REAPER couldn’t start the audition. Try again.", err) end
     end
   end
   tip("Plays the project from the source’s first bar with this suggestion on a\n" ..
@@ -815,7 +825,6 @@ end
 
 local function frame()
   if ui.dirty then rebuild() end
-  ui.playhead = Place.auditionTick()
 
   menuBar()
   zoomKeys()
@@ -842,8 +851,17 @@ local function title()
   return TITLE .. (ui.src and (" — " .. ui.src.name) or "") .. "###" .. TITLE
 end
 
+-- The window's size, as it was last drawn.
+local size = { w = 900, h = 720, collapsed = false }
+
 local function loop()
-  ImGui.SetNextWindowSize(ctx, 900, 720, ImGui.Cond_FirstUseEver)
+  -- Before Begin, and not in frame(): a collapsed window draws nothing, but
+  -- an audition still has to end.
+  ui.playhead = Place.auditionTick()
+  ImGui.SetNextWindowSize(ctx, size.w, size.h, ImGui.Cond_FirstUseEver)
+  -- ReaImGui forgets a window's height when it is collapsed, and would open
+  -- it again no taller than its title bar; so it is given back.
+  if size.collapsed then ImGui.SetNextWindowSize(ctx, size.w, size.h) end
   -- Never so small that a button is cut off: as wide as the widest one at
   -- this text size, and tall enough for the message and step 1.
   ImGui.SetNextWindowSizeConstraints(ctx, px(400), px(300), 100000, 100000)
@@ -851,7 +869,9 @@ local function loop()
   pushTheme()
   pushSize()
   local visible, open = ImGui.Begin(ctx, title(), true, ImGui.WindowFlags_MenuBar)
+  size.collapsed = not visible
   if visible then
+    size.w, size.h = ImGui.GetWindowSize(ctx)
     frame()
     ImGui.End(ctx)
   end

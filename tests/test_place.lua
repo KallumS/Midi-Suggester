@@ -116,6 +116,30 @@ do
   eq(Place.pulse(2, 2), 2, "cut time in halves")
 end
 
+do
+  -- A looped item is read as it plays: every pass, the last cut at the item's end.
+  local function read(pos, len, notes, source)
+    P.reset()
+    P.selected = { P.item(P.track("Keys"), pos, len, notes, "Loop", source) }
+    local out = {}
+    for _, n in ipairs(Place.read().notes) do out[#out + 1] = ("%d@%g+%g"):format(n.pitch, n.start, n.len) end
+    return table.concat(out, " ")
+  end
+  local two = { { pitch = 60, start = 0, len = 1 }, { pitch = 64, start = 2, len = 2 } }
+  eq(read(0, 11, two, { len = 4 }), "60@0+1 64@2+2 60@4+1 64@6+2 60@8+1 64@10+1", "every pass of a loop")
+  eq(read(0, 11, two, { len = 4, loop = false }), "60@0+1 64@2+2", "with Loop Source off, one")
+  eq(read(0, 4, two, { len = 4 }), "60@0+1 64@2+2", "an item as long as its source is one pass")
+  eq(read(8, 8, two, { len = 4, offset = 2 }), "64@0+2 60@2+1 64@4+2 60@6+1",
+     "an item starting part-way into its source")
+  eq(read(0, 4, two, { len = 4, offset = -1 }), "64@0+1 60@1+1 64@3+1",
+     "an item pulled out to the left plays the end of the loop first")
+  eq(read(0, 4, two, { len = 4, rate = 2 }), "60@0+0.5 64@1+1 60@2+0.5 64@3+1", "at double speed, twice as often")
+  eq(read(0, 8, { { pitch = 60, start = 3, len = 4 } }, { len = 4 }), "60@3+1 60@7+1",
+     "a note ringing past the loop is cut where it comes round")
+  eq(read(0, 8, { { pitch = 60, start = 0, len = 0.001 } }, { len = 0.001 }), "60@0+0.001",
+     "a sliver of a loop is read once")
+end
+
 ------------------------------------------------------------------------------
 -- Inserting
 ------------------------------------------------------------------------------
@@ -171,13 +195,126 @@ do
 end
 
 do
-  -- The source's track was deleted after it was read: the suggestion goes
-  -- at the bottom rather than failing.
+  -- REAPER refusing any one note takes the whole track away and says so,
+  -- rather than leaving part of a suggestion and calling it done.
+  local src = setup()
+  local real, calls = reaper.MIDI_InsertNote, 0
+  reaper.MIDI_InsertNote = function(...)
+    calls = calls + 1
+    if calls == 2 then return false end
+    return real(...)
+  end
+  local r, err = Place.insert(F.twinkle, 16, src, "x")
+  eq(r, Place.FAILED, "a refused note is a failure")
+  eq(err, "REAPER refused a note", "which says what went wrong")
+  eq(#P.tracks, 3, "with no half-made track")
+  eq(P.undoDepth, 0, "the undo block closed")
+  eq(P.refreshDepth, 0, "and the screen let go")
+  eq(Place.auditionStart(F.twinkle, 16, src), Place.OK, "one refusal does not stop the next try")
+  Place.auditionStop()
+  calls = 1
+  eq(Place.auditionStart(F.twinkle, 16, src), Place.FAILED, "an audition is refused the same way")
+  eq(#P.tracks, 3, "and leaves nothing")
+  ok(not P.playing and not Place.auditioning(), "nor plays")
+  reaper.MIDI_InsertNote = real
+end
+
+-- An error anywhere on the way - in the notes, or while the track is still
+-- being made - is tidied up as a refusal is.
+for _, call in ipairs({ "MIDI_InsertNote", "TrackFX_CopyToTrack", "CreateNewMIDIItemInProj", "MIDI_Sort" }) do
+  local src = setup()
+  local real = reaper[call]
+  reaper[call] = function() error("boom") end
+  local fine, r, err = pcall(Place.insert, F.twinkle, 16, src, "x")
+  reaper[call] = real
+  ok(fine and r == Place.FAILED, call .. " raising is a failure, not a crash")
+  ok(tostring(err):find("boom", 1, true), call .. ": what was raised is passed on")
+  eq(#P.tracks, 3, call .. ": no half-made track")
+  eq(P.undoDepth, 0, call .. ": the undo block closed")
+  eq(P.refreshDepth, 0, call .. ": the screen let go")
+end
+
+------------------------------------------------------------------------------
+-- The source's own project
+------------------------------------------------------------------------------
+
+local NOTE = { { pitch = 60, start = 0, len = 4, vel = 100 } }
+
+do
+  -- Another project in front: nothing is put in it.
+  local src, piano = setup()
+  local home = P.front
+  P.openProject()
+  P.track("Other", 1)
+  eq(Place.insert(NOTE, 16, src, "x"), Place.ELSEWHERE, "no insert into another project")
+  eq(Place.auditionStart(NOTE, 16, src), Place.ELSEWHERE, "and no audition in it")
+  eq(#P.tracks, 1, "which is left as it was")
+  eq(#P.undoNames, 0, "with no undo step")
+  ok(not P.playing, "and not playing")
+  P.showProject(home)
+  eq(Place.insert(NOTE, 16, src, "x"), Place.OK, "back in its own project it inserts")
+  eq(P.tracks[2], piano, "under the source")
+  eq(P.tracks[3].name, "x", "as it always did")
+end
+
+do
+  -- Another project opened in the same tab: the same project pointer, but
+  -- none of the same tracks. A deleted source track looks just like it.
+  local src = setup()
+  P.tracks = {}
+  P.track("Other", 1)
+  eq(Place.insert(NOTE, 16, src, "x"), Place.ELSEWHERE, "no insert without the source's track")
+  eq(#P.tracks, 1, "and no track made")
+end
+
+do
+  -- Undo can bring a track back as a new pointer: it is the same track.
   local src, piano = setup()
   reaper.DeleteTrack(piano)
-  eq(Place.insert({ { pitch = 60, start = 0, len = 1, vel = 100 } }, 16, src, "x"), Place.OK, "still inserts")
-  eq(P.tracks[#P.tracks].name, "x", "at the bottom")
-  eq(P.tracks[#P.tracks].fx, 0, "with nothing to copy")
+  eq(Place.insert(NOTE, 16, src, "x"), Place.ELSEWHERE, "gone while it is deleted")
+  local back = { kind = "track", name = "Piano", items = {}, fx = 2, ext = {}, alive = true, guid = piano.guid }
+  table.insert(P.tracks, 2, back)
+  eq(Place.insert(NOTE, 16, src, "x"), Place.OK, "found again by its GUID")
+  eq(P.tracks[3].copiedFrom, back, "with its instrument")
+end
+
+do
+  -- Going to another project mid-audition ends it where it was started, and
+  -- does nothing to the one now in front.
+  local src = setup()
+  local home = P.front
+  P.cursor = 30
+  Place.auditionStart(NOTE, 16, src)
+  P.openProject()
+  P.track("Other", 1)
+  P.cursor, P.playing = 7, true
+  eq(Place.auditionTick(), nil, "another project in front ends the audition")
+  eq(#home.tracks, 3, "its temporary track is gone")
+  ok(not home.playing, "its transport stopped")
+  eq(home.cursor, 30, "its cursor put back")
+  ok(P.playing and P.cursor == 7 and #P.tracks == 1, "the one in front is untouched")
+end
+
+do
+  -- Closing the project mid-audition: nothing left to tidy, nothing raised.
+  local src = setup()
+  local home = P.front
+  Place.auditionStart(NOTE, 16, src)
+  P.openProject()
+  P.closeProject(home)
+  ok(pcall(Place.auditionTick), "a closed project does not raise")
+  ok(not Place.auditioning(), "and the audition is over")
+end
+
+do
+  -- A track a crash left in a project that is not in front is swept too.
+  local src = setup()
+  local home = P.front
+  Place.auditionStart(NOTE, 16, src)
+  Place.audition.track = nil
+  P.openProject()
+  Place.sweep()
+  eq(#home.tracks, 3, "swept from every open project")
 end
 
 ------------------------------------------------------------------------------
