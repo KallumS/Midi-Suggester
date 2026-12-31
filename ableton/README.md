@@ -27,7 +27,7 @@ the add-on): the device runs on Max 9's JavaScript engine (`[v8ui]`).
 | The list | Suggestions for the clip: chord progressions under a melody, melodies over chords. Click one to hear it on the track's instrument. |
 | **New Ideas** | Asks again, with a new number. |
 | **Play** | Plays the chosen suggestion with the clip it was made for, or stops it. |
-| **Insert** | Puts the chosen suggestion where the button beside it says: **New Track** (a new MIDI track beside this one, in the selected scene - the first choice, so the suggestion goes with the music rather than over it), **New Clip**, **Arrangement** (at the insert marker; Live 12.2 or later) or **This Clip**. One undo step. |
+| **Insert** | Puts the chosen suggestion where the button beside it says: **New Track** (a new MIDI track beside this one, in the selected scene - the first choice, so the suggestion goes with the music rather than over it), **New Clip**, **Arrangement** (at the insert marker; Live 12.2 or later) or **This Clip**. One undo step. **This Clip** leaves muted notes and notes outside the loop as they are; if you took selected notes from that clip, only those are replaced, where they were. If Live refuses any part of an insert, all of it is taken back and the status line says so. |
 
 The settings and the key are saved with the Live set.
 
